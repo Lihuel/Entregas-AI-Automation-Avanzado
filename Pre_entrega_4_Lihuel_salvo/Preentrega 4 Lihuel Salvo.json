@@ -1,0 +1,581 @@
+{
+  "name": "Preentrega 4 Lihuel Salvo",
+  "nodes": [
+    {
+      "parameters": {
+        "pollTimes": {
+          "item": [
+            {
+              "mode": "everyMinute"
+            }
+          ]
+        },
+        "maxResults": 1,
+        "filters": {}
+      },
+      "type": "n8n-nodes-base.gmailTrigger",
+      "typeVersion": 1.4,
+      "position": [
+        -864,
+        -32
+      ],
+      "id": "fcfb60d4-a951-459f-b21c-2dd64063498e",
+      "name": "Gmail Trigger",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "xq86xDNYhjiXgPhm",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsonSchemaExample": "{ \n  \"apto_para_responder\": \"NO_APTO\"\n} "
+      },
+      "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
+      "typeVersion": 1.3,
+      "position": [
+        -496,
+        208
+      ],
+      "id": "2f745666-dfca-4e1c-9056-44e7eee78ead",
+      "name": "Structured Output Parser"
+    },
+    {
+      "parameters": {
+        "model": "openai/gpt-oss-120b",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGroq",
+      "typeVersion": 1,
+      "position": [
+        -672,
+        208
+      ],
+      "id": "30157904-cdbe-4e1d-bae7-1e2b7eb11e51",
+      "name": "Groq Chat Model",
+      "credentials": {
+        "groqApi": {
+          "id": "yhGm8l8AvUGm6OoS",
+          "name": "Groq account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "authentication": "appToken",
+        "operation": "search",
+        "returnAll": true,
+        "filterGroupsUi": {
+          "filterGroupsValues": [
+            {
+              "filtersUi": {
+                "filterValues": [
+                  {
+                    "propertyName": "email|string",
+                    "value": "={{ $('Gmail Trigger').item.json.From.extractEmail() }}"
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.hubspot",
+      "typeVersion": 2.2,
+      "position": [
+        -112,
+        -208
+      ],
+      "id": "bd65063a-0dcd-4557-bee8-6a83adfd3413",
+      "name": "Search contacts",
+      "alwaysOutputData": true,
+      "credentials": {
+        "hubspotAppToken": {
+          "id": "ej4osZjHXW3Q420n",
+          "name": "HubSpot Service Key account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Subject: {{ $json.Subject }}\nBody: {{ $json.snippet }}",
+        "hasOutputParser": true,
+        "options": {
+          "systemMessage": "Tu rol es clasificar si el mail fue enviado con una consulta para responder, y no fue una respuesta automática.\n\nResponder con el atributo  \"apto_para_responder\" con las opciones \"NO_APTO\" o \"APTO\" "
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        -640,
+        -32
+      ],
+      "id": "184f87ba-c2e1-4cd8-891a-6c73a2ba4b9a",
+      "name": "Clasifica apto no apto"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Subject:  {{ $('Gmail Trigger').item.json.Subject }}\nBody: {{ $('Gmail Trigger').item.json.snippet }}",
+        "options": {
+          "systemMessage": "Tu rol es ser la mesa de entrada y responder las consultas recibidas por el cliente."
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        1120,
+        -240
+      ],
+      "id": "5f02ab69-1d01-4862-ab8c-12a384604280",
+      "name": "AI Agent"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "27377ab3-81a2-4fb2-a154-d3baa361185c",
+              "leftValue": "={{ $('Search contacts').item.json.properties.email }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "exists",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        496,
+        -208
+      ],
+      "id": "180f76ec-4125-4290-a9e7-dd199dcaf57f",
+      "name": "existe el mail"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "4f210451-b762-4a51-98db-d03b19b4ae0b",
+              "leftValue": "={{ $json.output.apto_para_responder.toUpperCase() }}",
+              "rightValue": "APTO",
+              "operator": {
+                "type": "string",
+                "operation": "equals",
+                "name": "filter.operator.equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        -272,
+        -32
+      ],
+      "id": "6c985c03-c62c-4780-8e74-15061cdc1045",
+      "name": "Apto"
+    },
+    {
+      "parameters": {
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "value": "C0BTRT4RFS7",
+          "mode": "list",
+          "cachedResultName": "pruebas-n8n"
+        },
+        "text": "=ALERT: \n- {{ $('Gmail Trigger').item.json.From }} \n- {{ $('Gmail Trigger').item.json.snippet }}",
+        "otherOptions": {}
+      },
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.7,
+      "position": [
+        -48,
+        64
+      ],
+      "id": "613f32bf-84ff-4f00-97b9-2b2134f63d11",
+      "name": "Send a message",
+      "webhookId": "13300084-553c-47de-9663-725e40e645aa",
+      "credentials": {
+        "slackApi": {
+          "id": "QM3g9JSYTixlgX9s",
+          "name": "Slack account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "authentication": "appToken",
+        "email": "={{ $('Gmail Trigger').item.json.From.extractEmail()  }}",
+        "additionalFields": {
+          "firstName": "={{ $('Information Extractor').item.json.output.nombre }}",
+          "lastName": "={{ $('Information Extractor').item.json.output.apellido }}"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.hubspot",
+      "typeVersion": 2.2,
+      "position": [
+        816,
+        -288
+      ],
+      "id": "cbf82d43-c766-45c3-984c-ca0160b544f2",
+      "name": "Actualiza nombre",
+      "credentials": {
+        "hubspotAppToken": {
+          "id": "ej4osZjHXW3Q420n",
+          "name": "HubSpot Service Key account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "authentication": "appToken",
+        "email": "={{ $('Gmail Trigger').item.json.From.extractEmail()  }}",
+        "additionalFields": {
+          "firstName": "={{ $('Information Extractor').item.json.output.nombre }}",
+          "lastName": "={{ $('Information Extractor').item.json.output.apellido }}"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.hubspot",
+      "typeVersion": 2.2,
+      "position": [
+        752,
+        -64
+      ],
+      "id": "17b3b4a5-39e0-499c-a07e-c48faeb688ff",
+      "name": "crea un nuevo cliente",
+      "credentials": {
+        "hubspotAppToken": {
+          "id": "ej4osZjHXW3Q420n",
+          "name": "HubSpot Service Key account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "sendTo": "=lihuelsalvo@gmail.com",
+        "subject": "Aprobar Mail",
+        "approvalOptions": {
+          "values": {
+            "approvalType": "double"
+          }
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.gmailHitlTool",
+      "typeVersion": 2.2,
+      "position": [
+        1200,
+        80
+      ],
+      "id": "0f60b3e7-e73d-4024-a729-dc17b9eed144",
+      "name": "Gmail",
+      "webhookId": "34ec6af1-b6f6-4d6f-bc1a-d624ea60f369",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "xq86xDNYhjiXgPhm",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "text": "={{ $('Gmail Trigger').item.json.From }}",
+        "schemaType": "fromJson",
+        "jsonSchemaExample": "{\n  \"nombre\": \"Juan\",\n  \"apellido\": \"Pérez\",\n  \"email\": \"juan@gmail.com\"\n}",
+        "options": {
+          "systemPromptTemplate": "Analizá el remitente del correo y extraé su nombre y apellido.\n\nDatos disponibles:\nRemitente: {{ $('Gmail Trigger').item.json.From }}\n\nReglas:\n- Extraé el nombre y apellido si están disponibles.\n- No confundas el nombre de una empresa con el de una persona.\n- Si no podés identificar el nombre, devolvé cadenas vacías.\n- No inventes información.\n- Devolvé únicamente el JSON solicitado."
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.informationExtractor",
+      "typeVersion": 1.2,
+      "position": [
+        160,
+        -192
+      ],
+      "id": "aaadfbb2-ef57-4502-9868-c0b8c9d66ab7",
+      "name": "Information Extractor"
+    },
+    {
+      "parameters": {
+        "model": "openai/gpt-oss-120b",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGroq",
+      "typeVersion": 1,
+      "position": [
+        288,
+        32
+      ],
+      "id": "7ef727c3-4def-4341-95e1-28c0715d830d",
+      "name": "Groq Chat Model1",
+      "credentials": {
+        "groqApi": {
+          "id": "yhGm8l8AvUGm6OoS",
+          "name": "Groq account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "sendTo": "lihuelsalvo@gmail.com",
+        "subject": "=\t{{ $fromAI('asunto', 'Asunto del correo', 'string') }}",
+        "emailType": "text",
+        "message": "=\t{{ $fromAI('mensaje', 'Respuesta redactada al cliente', 'string') }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.gmailTool",
+      "typeVersion": 2.2,
+      "position": [
+        1088,
+        288
+      ],
+      "id": "39f82c91-d67e-462b-8637-5c5692bdc379",
+      "name": "Send a message in Gmail",
+      "webhookId": "ac48690b-be5e-4818-9c41-501f75be9652",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "xq86xDNYhjiXgPhm",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "model": "openai/gpt-oss-120b",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGroq",
+      "typeVersion": 1,
+      "position": [
+        992,
+        -32
+      ],
+      "id": "5f890355-3f12-49fd-a812-32dc240abbf9",
+      "name": "Groq Chat Model2",
+      "credentials": {
+        "groqApi": {
+          "id": "yhGm8l8AvUGm6OoS",
+          "name": "Groq account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Gmail Trigger": {
+      "main": [
+        [
+          {
+            "node": "Clasifica apto no apto",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Structured Output Parser": {
+      "ai_outputParser": [
+        [
+          {
+            "node": "Clasifica apto no apto",
+            "type": "ai_outputParser",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Groq Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Clasifica apto no apto",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Search contacts": {
+      "main": [
+        [
+          {
+            "node": "Information Extractor",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Clasifica apto no apto": {
+      "main": [
+        [
+          {
+            "node": "Apto",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "existe el mail": {
+      "main": [
+        [
+          {
+            "node": "Actualiza nombre",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "crea un nuevo cliente",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Apto": {
+      "main": [
+        [
+          {
+            "node": "Search contacts",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Send a message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send a message": {
+      "main": [
+        []
+      ]
+    },
+    "Actualiza nombre": {
+      "main": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "crea un nuevo cliente": {
+      "main": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gmail": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Information Extractor": {
+      "main": [
+        [
+          {
+            "node": "existe el mail",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Groq Chat Model1": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Information Extractor",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send a message in Gmail": {
+      "ai_tool": [
+        [
+          {
+            "node": "Gmail",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Groq Chat Model2": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "ad1ba051-a736-4848-8ea0-77004de1b485",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "738d7e38b4a4d5aff38db0e0c49ecbea7bc9f05c522a2455ab9fa6af793e227a"
+  },
+  "nodeGroups": [],
+  "id": "IRfPPKtVdEQWadDU",
+  "tags": []
+}
